@@ -1,0 +1,79 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: transactions
+// Fields:
+//   - id: string (required)
+//   - userId: string (required) - UID of the owner
+//   - amount: number (required) - positive number
+//   - category: string (required) - category of transaction
+//   - date: string (required) - ISO 8601 date string
+//   - note: string (optional) - note for transaction
+//   - photoUrl: string (optional) - URL to photo receipt
+//   - barcode: string (optional) - barcode scanned
+//   - type: string (required) - 'income' or 'expense'
+//   - createdAt: string (required) - ISO 8601 date string
+//
+// Collection: users
+// Fields:
+//   - uid: string (required) - UID of the user
+//   - email: string (required) - email of the user
+//   - displayName: string (required) - display name
+//   - photoURL: string (optional) - photo URL
+//   - monthlyBudget: number (optional) - monthly budget
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId == request.auth.uid &&
+             data.amount is number &&
+             data.category is string &&
+             data.date is string &&
+             data.type in ['income', 'expense'] &&
+             data.createdAt is string;
+    }
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             data.email is string &&
+             data.displayName is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidTransaction(request.resource.data);
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow create: if isAuthenticated() && isValidUser(request.resource.data);
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data);
+    }
+  }
+}

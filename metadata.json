@@ -1,0 +1,5 @@
+{
+  "name": "FinTrack AI",
+  "description": "A smart transaction tracker with photo receipts, barcode scanning, and an AI financial agent for personalized insights.",
+  "requestFramePermissions": ["camera"]
+}
